@@ -1,0 +1,22 @@
+{
+  "id": "qishui-music",
+  "name": "汽水音乐（游客态）",
+  "version": "0.1.0",
+  "description": "汽水音乐纯游客态无签名接口，刮削曲目元数据、720px 封面与明文 KRC 逐字歌词及中文译文",
+  "author": "melo-plugins",
+  "min_melo_version": "2.3.0",
+  "entry": "index.js",
+  "capabilities": ["metadata", "lyrics"],
+  "permissions": {
+    "domains": [
+      "open.qishui.com",
+      "open.douyin.com",
+      "beta-luna.douyin.com",
+      "*.byteimg.com",
+      "*.douyinpic.com",
+      "*.ibytedtos.com",
+      "*.snssdk.com",
+      "*.pstatp.com"
+    ]
+  }
+}

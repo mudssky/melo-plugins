@@ -1,0 +1,29 @@
+{
+  "id": "lrclib-itunes",
+  "name": "iTunes + LRCLIB",
+  "version": "0.1.0",
+  "description": "使用 Apple iTunes Search 刮削高清专辑封面与标准发行信息，并联动 LRCLIB 获取同步 LRC 歌词（无鉴权，海外源需直连或开启代理）",
+  "author": "melo-plugins",
+  "min_melo_version": "2.3.0",
+  "entry": "index.js",
+  "capabilities": ["metadata", "lyrics"],
+  "permissions": {
+    "domains": ["itunes.apple.com", "*.mzstatic.com", "lrclib.net"]
+  },
+  "config_schema": [
+    {
+      "key": "country",
+      "label": "iTunes 地区商店",
+      "type": "select",
+      "default": "hk",
+      "description": "影响曲目/专辑的译名与发行地区元数据（hk 兼顾中英文曲库；当前地区无结果时自动回落 us）",
+      "options": [
+        { "value": "hk", "label": "中国香港 (hk)" },
+        { "value": "us", "label": "美国 (us)" },
+        { "value": "tw", "label": "中国台湾 (tw)" },
+        { "value": "jp", "label": "日本 (jp)" },
+        { "value": "cn", "label": "中国大陆 (cn)" }
+      ]
+    }
+  ]
+}
