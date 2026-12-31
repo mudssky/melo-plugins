@@ -13,7 +13,12 @@
  */
 
 export type PluginCapability =
-  'source' | 'lyrics' | 'metadata' | 'scrobbler' | 'playlist_import'
+  | 'source'
+  | 'lyrics'
+  | 'metadata'
+  | 'scrobbler'
+  | 'playlist_import'
+  | 'discover'
 
 export type PluginConfigFieldType = 'text' | 'secret' | 'select' | 'boolean'
 
@@ -37,6 +42,17 @@ export interface PluginConfigField {
   default?: string | boolean
   /** 当 `type === 'select'` 时的候选项列表 */
   options?: PluginConfigSelectOption[]
+}
+
+export interface PluginCacheConfig {
+  /** 发现页排行榜分组列表缓存 TTL（秒，默认 1800；0 表示不缓存） */
+  top_lists_ttl_seconds?: number
+  /** 发现页榜单/歌单详情曲目缓存 TTL（秒，默认 900；0 表示不缓存） */
+  detail_ttl_seconds?: number
+  /** 发现页推荐歌单分类标签缓存 TTL（秒，默认 86400；0 表示不缓存） */
+  sheet_tags_ttl_seconds?: number
+  /** 发现页推荐歌单分页列表缓存 TTL（秒，默认 900；0 表示不缓存） */
+  sheets_ttl_seconds?: number
 }
 
 export interface PluginManifest {
@@ -67,6 +83,8 @@ export interface PluginManifest {
   }
   /** 声明式用户配置表单（宿主自动渲染并在本机 SQLite 中管理） */
   config_schema?: PluginConfigField[]
+  /** 可选宿主托管缓存 TTL 配置（例如发现页榜单/歌单缓存秒数） */
+  cache?: PluginCacheConfig
 }
 
 export type BinaryEncoding = 'utf8' | 'hex' | 'base64'
@@ -248,6 +266,8 @@ export interface PluginLyricsCandidate {
   /** 罗马音/音译 LRC */
   romanized_lyrics?: string
   plugin_id?: string
+  /** 纯音乐标记（如 LRCLIB `instrumental: true`） */
+  instrumental?: boolean
 }
 
 export interface LyricsSearchResponse {
@@ -322,6 +342,81 @@ export interface PlaylistImportResponse {
   plugin_id?: string
 }
 
+export interface DiscoverTopListItem {
+  id: string
+  title: string
+  description?: string
+  cover_url?: string
+  update_frequency?: string
+  play_count?: number
+}
+
+export interface DiscoverTopListGroup {
+  title: string
+  items: DiscoverTopListItem[]
+}
+
+export interface DiscoverTopListsResponse {
+  groups: DiscoverTopListGroup[]
+  plugin_id?: string
+}
+
+export interface DiscoverDetailRequest {
+  id: string
+  page?: number
+  limit?: number
+}
+
+export interface DiscoverDetailResponse {
+  id: string
+  title: string
+  description?: string
+  artist?: string
+  cover_url?: string
+  play_count?: number
+  tracks: PluginTrack[]
+  has_more?: boolean
+  plugin_id?: string
+}
+
+export interface DiscoverTagItem {
+  id: string
+  name: string
+}
+
+export interface DiscoverTagGroup {
+  title: string
+  tags: DiscoverTagItem[]
+}
+
+export interface DiscoverSheetTagsResponse {
+  pinned: DiscoverTagItem[]
+  groups: DiscoverTagGroup[]
+  plugin_id?: string
+}
+
+export interface DiscoverSheetsRequest {
+  tag?: string
+  page?: number
+  limit?: number
+}
+
+export interface DiscoverSheetSummary {
+  id: string
+  title: string
+  description?: string
+  artist?: string
+  cover_url?: string
+  play_count?: number
+  track_count?: number
+}
+
+export interface DiscoverSheetsResponse {
+  sheets: DiscoverSheetSummary[]
+  has_more?: boolean
+  plugin_id?: string
+}
+
 export interface MeloPlugin {
   /** 扩展点 1A：音源搜索 */
   searchTracks?(
@@ -345,6 +440,24 @@ export interface MeloPlugin {
   importPlaylist?(
     req: PlaylistImportRequest,
   ): Promise<PlaylistImportResponse> | PlaylistImportResponse
+  /** 扩展点 6A：发现页排行榜分组列表 */
+  getTopLists?(): Promise<DiscoverTopListsResponse> | DiscoverTopListsResponse
+  /** 扩展点 6B：发现页排行榜详情 */
+  getTopListDetail?(
+    req: DiscoverDetailRequest,
+  ): Promise<DiscoverDetailResponse> | DiscoverDetailResponse
+  /** 扩展点 6C：发现页推荐歌单分类标签 */
+  getRecommendSheetTags?():
+    | Promise<DiscoverSheetTagsResponse>
+    | DiscoverSheetTagsResponse
+  /** 扩展点 6D：发现页推荐歌单分页列表 */
+  getRecommendSheets?(
+    req: DiscoverSheetsRequest,
+  ): Promise<DiscoverSheetsResponse> | DiscoverSheetsResponse
+  /** 扩展点 6E：发现页推荐歌单详情 */
+  getSheetDetail?(
+    req: DiscoverDetailRequest,
+  ): Promise<DiscoverDetailResponse> | DiscoverDetailResponse
 }
 
 declare global {

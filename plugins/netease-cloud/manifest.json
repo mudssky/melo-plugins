@@ -1,14 +1,20 @@
 {
   "id": "netease-cloud",
   "name": "网易云音乐（游客态）",
-  "version": "0.1.0",
-  "description": "网易云音乐 EAPI 曲目元数据、高清专辑封面与 YRC 逐字歌词/译文/罗马音刮削（默认自动游客登录，支持粘贴自有 Cookie）",
+  "version": "0.2.0",
+  "description": "网易云音乐 EAPI 曲目元数据、高清专辑封面、YRC 逐字歌词刮削及发现页排行榜/推荐歌单浏览（默认自动游客登录，支持粘贴自有 Cookie）",
   "author": "melo-plugins",
   "min_melo_version": "2.3.0",
   "entry": "index.js",
-  "capabilities": ["metadata", "lyrics"],
+  "capabilities": ["metadata", "lyrics", "discover"],
   "permissions": {
     "domains": ["interface.music.163.com", "*.music.126.net"]
+  },
+  "cache": {
+    "top_lists_ttl_seconds": 1800,
+    "sheet_tags_ttl_seconds": 86400,
+    "sheets_ttl_seconds": 900,
+    "detail_ttl_seconds": 900
   },
   "config_schema": [
     {

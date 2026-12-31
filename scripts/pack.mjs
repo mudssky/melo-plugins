@@ -26,6 +26,7 @@ const ALLOWED_CAPABILITIES = new Set([
   'metadata',
   'scrobbler',
   'playlist_import',
+  'discover',
 ])
 const ALLOWED_CONFIG_TYPES = new Set(['text', 'secret', 'select', 'boolean'])
 

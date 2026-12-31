@@ -1,14 +1,20 @@
 {
   "id": "qq-music",
   "name": "QQ 音乐（游客态）",
-  "version": "0.1.0",
-  "description": "QQ 音乐桌面端 MusicU 接口刮削元数据、800px 高清封面与 QRC 逐字歌词/译文/罗马音（纯游客态免登录，通过宿主原生 3DES + zlib 解密）",
+  "version": "0.2.0",
+  "description": "QQ 音乐桌面端 MusicU 接口刮削元数据、800px 高清封面、QRC 逐字歌词及发现页排行榜/推荐歌单浏览（纯游客态免登录）",
   "author": "melo-plugins",
   "min_melo_version": "2.3.0",
   "entry": "index.js",
-  "capabilities": ["metadata", "lyrics"],
+  "capabilities": ["metadata", "lyrics", "discover"],
   "permissions": {
-    "domains": ["u.y.qq.com", "y.gtimg.cn"]
+    "domains": ["u.y.qq.com", "y.gtimg.cn", "*.gtimg.cn", "*.qpic.cn", "qpic.cn"]
+  },
+  "cache": {
+    "top_lists_ttl_seconds": 1800,
+    "sheet_tags_ttl_seconds": 86400,
+    "sheets_ttl_seconds": 900,
+    "detail_ttl_seconds": 900
   },
   "config_schema": [
     {

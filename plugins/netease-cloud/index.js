@@ -232,6 +232,13 @@ function normalizeCoverUrl(rawUrl) {
   return `${httpsUrl}?param=1000y1000`
 }
 
+function normalizeDiscoverCoverUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined
+  const httpsUrl = rawUrl.replace(/^http:\/\//i, 'https://')
+  if (httpsUrl.includes('param=')) return httpsUrl
+  return `${httpsUrl}?param=300y300`
+}
+
 function parsePublishTime(ts) {
   if (typeof ts !== 'number' || ts <= 0) return {}
   const d = new Date(ts)
@@ -389,4 +396,186 @@ globalThis.meloPlugin = {
       ],
     }
   },
+
+  async getTopLists() {
+    const json = await eapiCall('/api/toplist', '/eapi/toplist', {})
+    const list = Array.isArray(json && json.list) ? json.list : []
+    const official = []
+    const featured = []
+    for (const item of list) {
+      if (!item || item.id == null) continue
+      const mapped = {
+        id: String(item.id),
+        title: String(item.name || ''),
+        description:
+          typeof item.description === 'string' && item.description.trim()
+            ? item.description.trim()
+            : undefined,
+        cover_url: normalizeDiscoverCoverUrl(item.coverImgUrl),
+        update_frequency:
+          typeof item.updateFrequency === 'string' &&
+          item.updateFrequency.trim()
+            ? item.updateFrequency.trim()
+            : undefined,
+        play_count:
+          typeof item.playCount === 'number' && item.playCount > 0
+            ? Math.floor(item.playCount)
+            : undefined,
+      }
+      if (item.ToplistType) {
+        official.push(mapped)
+      } else {
+        featured.push(mapped)
+      }
+    }
+    const groups = []
+    if (official.length > 0) groups.push({ title: '官方榜', items: official })
+    if (featured.length > 0)
+      groups.push({ title: '全球与特色榜', items: featured })
+    return { groups }
+  },
+
+  async getTopListDetail(req) {
+    return await fetchNeteasePlaylistDetail(req)
+  },
+
+  async getRecommendSheetTags() {
+    const json = await eapiCall(
+      '/api/playlist/catalogue',
+      '/eapi/playlist/catalogue',
+      {},
+    )
+    const categories = (json && json.categories) || {}
+    const sub = Array.isArray(json && json.sub) ? json.sub : []
+    const groupedMap = {}
+    const pinned = []
+    for (const entry of sub) {
+      if (!entry || !entry.name) continue
+      const tagItem = { id: String(entry.name), name: String(entry.name) }
+      if (entry.hot && pinned.length < 10) {
+        pinned.push(tagItem)
+      }
+      const catName =
+        categories[String(entry.category)] ||
+        categories[entry.category] ||
+        '其他'
+      if (!groupedMap[catName]) groupedMap[catName] = []
+      groupedMap[catName].push(tagItem)
+    }
+    const groups = Object.entries(groupedMap).map(([title, tags]) => ({
+      title,
+      tags,
+    }))
+    return {
+      pinned:
+        pinned.length > 0
+          ? pinned
+          : ['华语', '流行', '摇滚', '民谣', '电子', '轻音乐', 'ACG', '日语'].map(
+              (name) => ({ id: name, name }),
+            ),
+      groups,
+    }
+  },
+
+  async getRecommendSheets(req) {
+    const page = Math.max(1, Number(req && req.page) || 1)
+    const limit = Math.min(50, Math.max(1, Number(req && req.limit) || 24))
+    const offset = (page - 1) * limit
+    const cat =
+      req && typeof req.tag === 'string' && req.tag.trim()
+        ? req.tag.trim()
+        : '全部'
+    const json = await eapiCall('/api/playlist/list', '/eapi/playlist/list', {
+      cat,
+      order: 'hot',
+      limit: String(limit),
+      offset: String(offset),
+      total: 'true',
+    })
+    const raw = Array.isArray(json && json.playlists) ? json.playlists : []
+    const sheets = raw
+      .filter((p) => p && p.id != null)
+      .map((p) => ({
+        id: String(p.id),
+        title: String(p.name || ''),
+        description:
+          typeof p.description === 'string' && p.description.trim()
+            ? p.description.trim()
+            : undefined,
+        artist:
+          p.creator && typeof p.creator.nickname === 'string'
+            ? p.creator.nickname
+            : undefined,
+        cover_url: normalizeDiscoverCoverUrl(p.coverImgUrl),
+        play_count:
+          typeof p.playCount === 'number' && p.playCount > 0
+            ? Math.floor(p.playCount)
+            : undefined,
+        track_count:
+          typeof p.trackCount === 'number' && p.trackCount > 0
+            ? Math.floor(p.trackCount)
+            : undefined,
+      }))
+    return {
+      sheets,
+      has_more: Boolean(json && json.more) && sheets.length >= limit,
+    }
+  },
+
+  async getSheetDetail(req) {
+    return await fetchNeteasePlaylistDetail(req)
+  },
+}
+
+async function fetchNeteasePlaylistDetail(req) {
+  const page = Math.max(1, Number(req && req.page) || 1)
+  const limit = Math.min(100, Math.max(1, Number(req && req.limit) || 50))
+  const json = await eapiCall(
+    '/api/v6/playlist/detail',
+    '/eapi/v6/playlist/detail',
+    {
+      id: String(req.id),
+      n: '200',
+      s: '0',
+    },
+  )
+  const pl = (json && json.playlist) || {}
+  const allTracks = Array.isArray(pl.tracks) ? pl.tracks : []
+  const start = (page - 1) * limit
+  const slice = allTracks.slice(start, start + limit)
+  const tracks = slice
+    .filter((s) => s && s.id != null)
+    .map((s) => ({
+      id: String(s.id),
+      title: String(s.name || ''),
+      artist: Array.isArray(s.ar)
+        ? s.ar
+            .map((a) => (a && a.name ? a.name.trim() : ''))
+            .filter(Boolean)
+            .join(' / ')
+        : undefined,
+      album: s.al && s.al.name ? String(s.al.name) : undefined,
+      duration_seconds:
+        typeof s.dt === 'number' && s.dt > 0 ? s.dt / 1000 : undefined,
+      cover_url: normalizeDiscoverCoverUrl(s.al && s.al.picUrl),
+    }))
+  return {
+    id: String(pl.id != null ? pl.id : req.id),
+    title: String(pl.name || ''),
+    description:
+      typeof pl.description === 'string' && pl.description.trim()
+        ? pl.description.trim()
+        : undefined,
+    artist:
+      pl.creator && typeof pl.creator.nickname === 'string'
+        ? pl.creator.nickname
+        : undefined,
+    cover_url: normalizeDiscoverCoverUrl(pl.coverImgUrl),
+    play_count:
+      typeof pl.playCount === 'number' && pl.playCount > 0
+        ? Math.floor(pl.playCount)
+        : undefined,
+    tracks,
+    has_more: start + slice.length < allTracks.length,
+  }
 }

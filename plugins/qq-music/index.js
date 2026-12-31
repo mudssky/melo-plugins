@@ -309,4 +309,251 @@ globalThis.meloPlugin = {
       ],
     }
   },
+
+  async getTopLists() {
+    const data = await musicuCall('musicToplist.ToplistInfoServer', 'GetAll', {})
+    const rawGroups = Array.isArray(data && data.group) ? data.group : []
+    const groups = rawGroups
+      .map((g) => ({
+        title: String((g && g.groupName) || '排行榜'),
+        items: (Array.isArray(g && g.toplist) ? g.toplist : [])
+          .filter((item) => item && item.topId != null)
+          .map((item) => ({
+            id: String(item.topId),
+            title: String(item.title || item.musichallTitle || ''),
+            description:
+              typeof item.intro === 'string' && item.intro.trim()
+                ? item.intro.trim()
+                : undefined,
+            cover_url: normalizeQqPic(item.frontPicUrl || item.headPicUrl),
+            update_frequency:
+              typeof item.updateTips === 'string' && item.updateTips.trim()
+                ? item.updateTips.trim()
+                : undefined,
+            play_count:
+              typeof item.listenNum === 'number' && item.listenNum > 0
+                ? Math.floor(item.listenNum)
+                : undefined,
+          })),
+      }))
+      .filter((g) => g.items.length > 0)
+    return { groups }
+  },
+
+  async getTopListDetail(req) {
+    const page = Math.max(1, Number(req && req.page) || 1)
+    const limit = Math.min(100, Math.max(1, Number(req && req.limit) || 50))
+    const offset = (page - 1) * limit
+    const data = await musicuCall(
+      'musicToplist.ToplistInfoServer',
+      'GetDetail',
+      {
+        topId: Number(req.id),
+        offset,
+        num: limit,
+      },
+    )
+    const meta = (data && data.data) || {}
+    const list = Array.isArray(data && data.songInfoList)
+      ? data.songInfoList
+      : []
+    const tracks = list.map(mapQqSongToTrack).filter(Boolean)
+    const totalNum = Number(meta.totalNum || 0)
+    return {
+      id: String(req.id),
+      title: String(meta.title || meta.titleDetail || ''),
+      description:
+        typeof meta.intro === 'string' && meta.intro.trim()
+          ? meta.intro.trim()
+          : undefined,
+      cover_url: normalizeQqPic(meta.frontPicUrl || meta.headPicUrl),
+      play_count:
+        typeof meta.listenNum === 'number' && meta.listenNum > 0
+          ? Math.floor(meta.listenNum)
+          : undefined,
+      tracks,
+      has_more: totalNum > 0 ? offset + tracks.length < totalNum : false,
+    }
+  },
+
+  async getRecommendSheetTags() {
+    const data = await musicuCall(
+      'music.playlist.PlaylistSquare',
+      'GetAllTag',
+      {},
+    )
+    const rawGroups = Array.isArray(data && data.v_group) ? data.v_group : []
+    const groups = rawGroups
+      .map((g) => ({
+        title: String((g && g.group_name) || '分类'),
+        tags: (Array.isArray(g && g.v_item) ? g.v_item : [])
+          .filter((t) => t && t.id != null && t.name)
+          .map((t) => ({ id: String(t.id), name: String(t.name) })),
+      }))
+      .filter((g) => g.tags.length > 0)
+    const pinned = groups
+      .flatMap((g) => g.tags.slice(0, 2))
+      .slice(0, 8)
+    return { pinned, groups }
+  },
+
+  async getRecommendSheets(req) {
+    const page = Math.max(1, Number(req && req.page) || 1)
+    const limit = Math.min(50, Math.max(1, Number(req && req.limit) || 24))
+    const tagId = Number(req && req.tag)
+    if (Number.isFinite(tagId) && tagId > 0) {
+      const data = await musicuCall(
+        'music.playlist.PlayListCategory',
+        'get_playlist_by_category',
+        {
+          id: tagId,
+          curPage: page,
+          size: limit,
+          order: 5,
+          titleid: tagId,
+        },
+      )
+      const raw = Array.isArray(data && data.v_playlist)
+        ? data.v_playlist
+        : []
+      const sheets = raw.map(mapQqSheet).filter(Boolean)
+      const total = Number((data && data.total) || 0)
+      return {
+        sheets,
+        has_more: total > 0 ? page * limit < total : sheets.length >= limit,
+      }
+    }
+    const data = await musicuCall(
+      'music.playlist.PlaylistSquare',
+      'GetRecommendFeed',
+      {
+        From: (page - 1) * limit,
+        Size: limit,
+      },
+    )
+    const raw = Array.isArray(data && data.List) ? data.List : []
+    const sheets = raw
+      .map((entry) => {
+        const basic = (entry && entry.Playlist && entry.Playlist.basic) || {}
+        if (!basic.tid) return null
+        return {
+          id: String(basic.tid),
+          title: String(basic.title || ''),
+          description:
+            typeof basic.desc === 'string' && basic.desc.trim()
+              ? basic.desc.trim()
+              : undefined,
+          artist:
+            basic.creator && typeof basic.creator.nick === 'string'
+              ? basic.creator.nick
+              : undefined,
+          cover_url: normalizeQqPic(
+            basic.cover && (basic.cover.medium_url || basic.cover.default_url),
+          ),
+          play_count:
+            typeof basic.play_cnt === 'number' && basic.play_cnt > 0
+              ? Math.floor(basic.play_cnt)
+              : undefined,
+        }
+      })
+      .filter(Boolean)
+    return {
+      sheets,
+      has_more: Boolean(data && data.HasMore) || sheets.length >= limit,
+    }
+  },
+
+  async getSheetDetail(req) {
+    const page = Math.max(1, Number(req && req.page) || 1)
+    const limit = Math.min(100, Math.max(1, Number(req && req.limit) || 50))
+    const offset = (page - 1) * limit
+    const data = await musicuCall(
+      'music.srfDissInfo.aiDissInfo',
+      'uniform_get_Dissinfo',
+      {
+        disstid: Number(req.id),
+        onlysonglist: 0,
+        song_begin: offset,
+        song_num: limit,
+        tag: 1,
+        userinfo: 1,
+      },
+    )
+    const dir = (data && data.dirinfo) || {}
+    const list = Array.isArray(data && data.songlist) ? data.songlist : []
+    const tracks = list.map(mapQqSongToTrack).filter(Boolean)
+    const total = Number(dir.songnum || data.total_song_num || 0)
+    return {
+      id: String(dir.id != null ? dir.id : req.id),
+      title: String(dir.title || ''),
+      description:
+        typeof dir.desc === 'string' && dir.desc.trim()
+          ? dir.desc.trim()
+          : undefined,
+      artist:
+        dir.creator && typeof dir.creator.nick === 'string'
+          ? dir.creator.nick
+          : undefined,
+      cover_url: normalizeQqPic(dir.picurl || dir.picurl2),
+      play_count:
+        typeof dir.listennum === 'number' && dir.listennum > 0
+          ? Math.floor(dir.listennum)
+          : undefined,
+      tracks,
+      has_more: total > 0 ? offset + tracks.length < total : false,
+    }
+  },
+}
+
+function normalizeQqPic(raw) {
+  if (!raw || typeof raw !== 'string') return undefined
+  return raw.trim().replace(/^http:\/\//i, 'https://') || undefined
+}
+
+function mapQqSongToTrack(song) {
+  if (!song || song.id == null) return null
+  const album = song.album || {}
+  const albumMid =
+    typeof album.mid === 'string' && album.mid.trim() ? album.mid.trim() : null
+  return {
+    id: String(song.id),
+    title: String(song.title || song.name || ''),
+    artist: Array.isArray(song.singer)
+      ? song.singer
+          .map((s) => (s && s.name ? s.name.trim() : ''))
+          .filter(Boolean)
+          .join(' / ')
+      : undefined,
+    album: album.title || album.name || undefined,
+    duration_seconds:
+      typeof song.interval === 'number' && song.interval > 0
+        ? song.interval
+        : undefined,
+    cover_url: albumMid
+      ? `https://y.gtimg.cn/music/photo_new/T002R800x800M000${albumMid}.jpg`
+      : undefined,
+  }
+}
+
+function mapQqSheet(p) {
+  if (!p || p.tid == null) return null
+  return {
+    id: String(p.tid),
+    title: String(p.title || ''),
+    description:
+      typeof p.desc === 'string' && p.desc.trim() ? p.desc.trim() : undefined,
+    artist:
+      p.creator_info && typeof p.creator_info.nick === 'string'
+        ? p.creator_info.nick
+        : undefined,
+    cover_url: normalizeQqPic(p.cover_url_medium || p.cover_url_small),
+    play_count:
+      typeof p.access_num === 'number' && p.access_num > 0
+        ? Math.floor(p.access_num)
+        : undefined,
+    track_count:
+      typeof p.song_ids === 'object' && Array.isArray(p.song_ids)
+        ? p.song_ids.length
+        : undefined,
+  }
 }
