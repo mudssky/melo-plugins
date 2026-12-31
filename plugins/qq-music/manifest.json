@@ -8,7 +8,7 @@
   "entry": "index.js",
   "capabilities": ["metadata", "lyrics", "discover"],
   "permissions": {
-    "domains": ["u.y.qq.com", "y.gtimg.cn", "*.gtimg.cn", "*.qpic.cn", "qpic.cn"]
+    "domains": ["u.y.qq.com", "*.y.qq.com", "y.gtimg.cn", "*.gtimg.cn", "*.qpic.cn", "qpic.cn"]
   },
   "cache": {
     "top_lists_ttl_seconds": 1800,
